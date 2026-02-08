@@ -24,6 +24,7 @@ This provides the following benefits:
 
 * Claude only gets file access to
 	* Files in the present working directory
+	* Directories specified via `--dir` or `~/.claude-podman`
 	* `$HOME/.claude.json`
 	* `$HOME/.claude`
 * Claude can only execute the files that exist in the image.
