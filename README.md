@@ -32,6 +32,32 @@ This image runs in rootless podman, and even inside rootless podman it runs as
 a non-root user inside the container. Claude code is maximally locked down and
 can't even update itself!
 
+Exposing additional directories
+----
+
+By default, only the current working directory is mounted into the container.
+You can expose additional directories with the `--dir` flag (repeatable):
+
+```sh
+claude-podman --dir /home/user/other-project --dir /home/user/shared-libs
+```
+
+For directories you always want available, create a `~/.claude-podman` config file
+listing one directory per line:
+
+```
+# Shared libraries and common projects
+~/shared-libs
+~/other-project
+
+# Data directory
+/data/datasets
+```
+
+Lines starting with `#` are comments. Tilde (`~`) is expanded to `$HOME`.
+Directories from the config file and `--dir` flags are combined — both sources
+are always active.
+
 Customizing the runtime
 ----
 

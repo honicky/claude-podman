@@ -6,6 +6,20 @@ NAME="claudecode-$(uuidgen -r | cut -d- -f1)"
 INIT_SCRIPT=""
 APK_PACKAGES=""
 PODMAN_ARGS=""
+EXTRA_DIRS=()
+
+# Load directories from ~/.claude-podman config file
+CLAUDE_PODMAN_CONFIG="$HOME/.claude-podman"
+if [ -f "$CLAUDE_PODMAN_CONFIG" ]; then
+	while IFS= read -r line; do
+		# Skip empty lines and comments
+		line=$(echo "$line" | sed 's/#.*//' | xargs)
+		[ -z "$line" ] && continue
+		# Expand ~ to $HOME
+		line="${line/#\~/$HOME}"
+		EXTRA_DIRS+=("$line")
+	done < "$CLAUDE_PODMAN_CONFIG"
+fi
 
 # Process arguments
 while [[ $# -gt 0 ]]; do
@@ -18,10 +32,14 @@ while [[ $# -gt 0 ]]; do
 
 			Options:
 			  --local              Use local image 'claude-code:latest' instead of remote
+			  --dir DIR            Expose an additional directory to the container (repeatable)
 			  --init-script FILE   Execute initialization script
 			  --apk-packages LIST  Install additional Alpine packages (comma or space separated)
 			  --podman-arg ARG     Pass additional argument to podman
 			  --help               Display this help message
+
+			Config file:
+			  ~/.claude-podman     List directories to always expose (one per line, # comments)
 		EOT
 		exit 0
 		;;
@@ -36,6 +54,10 @@ while [[ $# -gt 0 ]]; do
 	--local)
 		IMAGE="claude-code:latest"
 		shift
+		;;
+	--dir)
+		EXTRA_DIRS+=("$2")
+		shift 2
 		;;
 	--init-script)
 		INIT_SCRIPT="$2"
@@ -55,10 +77,18 @@ while [[ $# -gt 0 ]]; do
 	esac
 done
 
+# Build volume args for extra directories
+DIR_ARGS=()
+for dir in "${EXTRA_DIRS[@]}"; do
+	dir=$(realpath "$dir" 2>/dev/null || echo "$dir")
+	DIR_ARGS+=("-v" "${dir}:${dir}")
+done
+
 podman run \
 	-v "${HOME}/.claude:/home/claude/.claude" \
 	-v "${HOME}/.claude.json:/home/claude/.claude.json" \
 	-v "${PWD}:${PWD}" \
+	"${DIR_ARGS[@]}" \
 	-w "$PWD" \
 	--rm \
 	--name "$NAME" \
